@@ -44,6 +44,30 @@ The token from `POST /api/session/login` is kept in `localStorage` (`orca.sessio
 sent as a bearer header on every API call. Any 401 signs you out. Use **Sign out** at
 the bottom of the sidebar to sign out yourself.
 
+## Deploy
+
+Every push to `main`/`master` runs `.github/workflows/docker-publish.yml`:
+
+1. lint and build;
+2. build the image (`Dockerfile`: Node build, then `nginx-unprivileged` serving
+   `dist/` and proxying `/api` to `$ORCA_API`);
+3. push `docker.io/bizzkpm/orca-view:sha-<short>` and `:latest`;
+4. smoke-test the pushed image as non-root with a read-only filesystem;
+5. write the tag into `ui.image.tag` in botyard's `helm/orca/values.yaml`.
+
+The botyard `helm/orca` chart runs it as the `orca-ui` Deployment (`ui.enabled`).
+The chart's README covers the auth requirements.
+
+Repo secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `BOTYARD_REPO_TOKEN`.
+
+Run the production image locally against a local ORCA:
+
+```bash
+docker build -t orca-view .
+docker run --rm -p 8080:8080 --add-host=host.docker.internal:host-gateway \
+  -e ORCA_API=http://host.docker.internal:8000 orca-view   # http://localhost:8080
+```
+
 ## Commands
 
 | Command | What it does |

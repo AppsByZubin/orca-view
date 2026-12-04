@@ -1,0 +1,165 @@
+name: Build and publish orca-view image
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orca-view-docker-publish
+  cancel-in-progress: true
+
+env:
+  IMAGE_REPOSITORY: bizzkpm/orca-view
+  BOTYARD_REPOSITORY: AppsByZubin/botyard
+  BOTYARD_VALUES_FILE: helm/orca/values.yaml
+
+jobs:
+  build-push-update-helm:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out orca-view
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # Type-check + build here too, so a broken build fails with readable
+      # output before the Docker step repeats it inside the image.
+      - name: Build
+        run: npm run build
+
+      - name: Set image tag
+        shell: bash
+        run: echo "IMAGE_TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            docker.io/${{ env.IMAGE_REPOSITORY }}:${{ env.IMAGE_TAG }}
+            docker.io/${{ env.IMAGE_REPOSITORY }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=orca-view
+          cache-to: type=gha,mode=max,scope=orca-view
+
+      - name: Smoke-test the pushed image
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Pull what was pushed, not a build-cache artefact, and run it with
+          # the same hardening the Helm chart applies: non-root, read-only root
+          # filesystem, writable /tmp and /etc/nginx/conf.d only. An image that
+          # works only as root would pass a plain `docker run` and then
+          # CrashLoop in the cluster.
+          IMAGE="docker.io/${IMAGE_REPOSITORY}:${IMAGE_TAG}"
+          docker pull "$IMAGE"
+
+          # Nothing listens on :9, so /api must come back 502 - which proves the
+          # proxy is wired without needing a real ORCA.
+          docker run -d --name ui-smoke \
+            --user 101:101 \
+            --read-only \
+            --tmpfs /tmp \
+            --tmpfs /etc/nginx/conf.d:uid=101,gid=101 \
+            -e ORCA_API=http://127.0.0.1:9 \
+            -p 18080:8080 \
+            "$IMAGE"
+
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:18080/; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "::error::nginx never came up"
+              docker logs ui-smoke
+              exit 1
+            fi
+            sleep 1
+          done
+
+          code() { curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080$1"; }
+          fail() { echo "::error::$*"; docker logs ui-smoke; exit 1; }
+
+          [ "$(code /)" = 200 ] || fail "/ did not return 200"
+          # A deep link must fall back to index.html, or a page refresh 404s.
+          [ "$(code /positions)" = 200 ] || fail "SPA fallback is broken"
+          curl -fsS http://127.0.0.1:18080/positions | grep -q 'id="root"' \
+            || fail "/positions is not index.html"
+          [ "$(code /api/health)" = 502 ] || fail "/api is not proxied"
+          echo "smoke ok"
+
+          docker rm -f ui-smoke
+
+      - name: Check out Botyard
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.BOTYARD_REPOSITORY }}
+          token: ${{ secrets.BOTYARD_REPO_TOKEN }}
+          ref: master
+          path: botyard
+
+      - name: Update orca-view Helm image tag
+        working-directory: botyard
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only the `tag:` inside the top-level `ui:` block. The orca repo's
+          # workflow owns the 2-space `  tag:` of the main image; this one must
+          # never touch it, so the edit is scoped to the ui block and guarded
+          # to exactly one match.
+          IN_UI='/^ui:/{f=1;next} f&&/^[^[:space:]#]/{f=0}'
+          MATCHES=$(awk "${IN_UI} f&&/^    tag: /{n++} END{print n+0}" "${BOTYARD_VALUES_FILE}")
+          if [ "${MATCHES}" -ne 1 ]; then
+            echo "::error::expected exactly 1 '    tag:' line under 'ui:' in ${BOTYARD_VALUES_FILE}, found ${MATCHES}"
+            exit 1
+          fi
+          sed -i -E "/^ui:/,/^[^[:space:]#]/ s/^(    tag: ).*/\1\"${IMAGE_TAG}\"/" "${BOTYARD_VALUES_FILE}"
+          git diff --check -- "${BOTYARD_VALUES_FILE}"
+          git diff -- "${BOTYARD_VALUES_FILE}"
+
+      - name: Commit and push Helm image tag
+        working-directory: botyard
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- "${BOTYARD_VALUES_FILE}"; then
+            echo "orca-view Helm image tag is already ${IMAGE_TAG}; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${BOTYARD_VALUES_FILE}"
+          git commit -m "Update orca-view image tag to ${IMAGE_TAG}"
+          git pull --rebase origin master
+          git push origin HEAD:master
