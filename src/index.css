@@ -1,0 +1,184 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-profit: var(--profit);
+    --color-loss: var(--loss);
+    --color-warn: var(--warn);
+    --color-panel: var(--panel);
+    --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+/* ---------------------------------------------------------------------------
+   Themes. html[data-theme] picks one; "dark" and "charcoal" also set .dark so
+   shadcn's dark: variants apply. Colours are tokens - components never use
+   raw colour values, so a theme is just this block.
+   --profit / --loss / --warn are P&L green, red and alert amber.
+   --panel is the slightly raised surface used for table headers and chips.
+--------------------------------------------------------------------------- */
+:root,
+:root[data-theme="light"] {
+    --radius: 0.5rem;
+    --background: oklch(0.975 0.003 255);
+    --foreground: oklch(0.22 0.015 255);
+    --card: oklch(1 0 0);
+    --card-foreground: var(--foreground);
+    --popover: oklch(1 0 0);
+    --popover-foreground: var(--foreground);
+    --panel: oklch(0.96 0.004 255);
+    --primary: oklch(0.55 0.19 258);
+    --primary-foreground: oklch(0.99 0 0);
+    --secondary: oklch(0.95 0.005 255);
+    --secondary-foreground: var(--foreground);
+    --muted: oklch(0.95 0.005 255);
+    --muted-foreground: oklch(0.5 0.015 255);
+    --accent: oklch(0.94 0.01 255);
+    --accent-foreground: var(--foreground);
+    --destructive: oklch(0.56 0.21 25);
+    --border: oklch(0.9 0.006 255);
+    --input: oklch(0.88 0.006 255);
+    --ring: oklch(0.55 0.19 258);
+    --profit: oklch(0.55 0.15 155);
+    --loss: oklch(0.56 0.21 25);
+    --warn: oklch(0.62 0.15 65);
+    --chart-1: oklch(0.55 0.19 258);
+    --chart-2: oklch(0.55 0.15 155);
+    --chart-3: oklch(0.62 0.15 65);
+    --chart-4: oklch(0.56 0.21 25);
+    --chart-5: oklch(0.55 0.15 300);
+    --sidebar: oklch(0.965 0.004 255);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: oklch(0.92 0.015 258);
+    --sidebar-accent-foreground: oklch(0.4 0.15 258);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
+}
+
+:root[data-theme="dark"] {
+    --background: oklch(0.165 0.012 258);
+    --foreground: oklch(0.93 0.006 258);
+    --card: oklch(0.195 0.014 258);
+    --popover: oklch(0.21 0.015 258);
+    --panel: oklch(0.225 0.016 258);
+    --primary: oklch(0.63 0.17 258);
+    --primary-foreground: oklch(0.99 0 0);
+    --secondary: oklch(0.25 0.016 258);
+    --muted: oklch(0.24 0.015 258);
+    --muted-foreground: oklch(0.67 0.018 258);
+    --accent: oklch(0.26 0.02 258);
+    --destructive: oklch(0.64 0.2 25);
+    --border: oklch(0.28 0.016 258);
+    --input: oklch(0.32 0.016 258);
+    --ring: oklch(0.63 0.17 258);
+    --profit: oklch(0.76 0.16 155);
+    --loss: oklch(0.69 0.19 25);
+    --warn: oklch(0.8 0.14 75);
+    --chart-1: oklch(0.68 0.16 258);
+    --chart-2: oklch(0.76 0.16 155);
+    --chart-3: oklch(0.8 0.14 75);
+    --chart-4: oklch(0.69 0.19 25);
+    --chart-5: oklch(0.7 0.14 300);
+    --sidebar: oklch(0.145 0.012 258);
+    --sidebar-accent: oklch(0.25 0.04 258);
+    --sidebar-accent-foreground: oklch(0.8 0.1 258);
+}
+
+:root[data-theme="charcoal"] {
+    --background: oklch(0.205 0 0);
+    --foreground: oklch(0.93 0 0);
+    --card: oklch(0.235 0 0);
+    --popover: oklch(0.25 0 0);
+    --panel: oklch(0.265 0 0);
+    --primary: oklch(0.66 0.15 258);
+    --primary-foreground: oklch(0.99 0 0);
+    --secondary: oklch(0.285 0 0);
+    --muted: oklch(0.28 0 0);
+    --muted-foreground: oklch(0.68 0 0);
+    --accent: oklch(0.3 0 0);
+    --destructive: oklch(0.64 0.2 25);
+    --border: oklch(0.32 0 0);
+    --input: oklch(0.36 0 0);
+    --ring: oklch(0.66 0.15 258);
+    --profit: oklch(0.76 0.15 155);
+    --loss: oklch(0.7 0.18 25);
+    --warn: oklch(0.8 0.13 75);
+    --chart-1: oklch(0.7 0.14 258);
+    --chart-2: oklch(0.76 0.15 155);
+    --chart-3: oklch(0.8 0.13 75);
+    --chart-4: oklch(0.7 0.18 25);
+    --chart-5: oklch(0.72 0.12 300);
+    --sidebar: oklch(0.18 0 0);
+    --sidebar-accent: oklch(0.3 0.03 258);
+    --sidebar-accent-foreground: oklch(0.85 0.08 258);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+/* Numbers line up in columns. */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Privacy mode: blur every money figure. */
+html.privacy .money {
+  filter: blur(6px);
+  user-select: none;
+}
