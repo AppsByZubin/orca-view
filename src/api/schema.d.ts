@@ -374,6 +374,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Orders */
+        get: operations["list_orders_api_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Order */
+        get: operations["get_order_api_orders__order_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/model": {
         parameters: {
             query?: never;
@@ -1047,6 +1081,91 @@ export interface components {
              * @default
              */
             tradingsymbol: string;
+            /** Kite Instrument Token */
+            kite_instrument_token?: number | null;
+        };
+        /** OrderFillOut */
+        OrderFillOut: {
+            /** Id */
+            id: number;
+            /** Fill Id */
+            fill_id?: string | null;
+            /** Qty */
+            qty: number;
+            /** Price */
+            price: number;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+        };
+        /**
+         * OrderOut
+         * @description One row of broker_orders, with the trade/leg/account it belongs to.
+         */
+        OrderOut: {
+            /** Id */
+            id: number;
+            /**
+             * Placed At
+             * Format: date-time
+             */
+            placed_at: string;
+            /** Gateway */
+            gateway: string;
+            /** Account */
+            account?: string | null;
+            /** Trade Id */
+            trade_id?: number | null;
+            /** Leg Id */
+            leg_id?: number | null;
+            /** Parent Order Id */
+            parent_order_id?: number | null;
+            /** Underlying */
+            underlying?: string | null;
+            /** Expiry */
+            expiry?: string | null;
+            /** Strategy Id */
+            strategy_id?: string | null;
+            /** Leg */
+            leg?: string | null;
+            /** Client Order Id */
+            client_order_id?: string | null;
+            /** Broker Order Id */
+            broker_order_id?: string | null;
+            /** Exchange Order Id */
+            exchange_order_id?: string | null;
+            /** Tag */
+            tag?: string | null;
+            /** Tradingsymbol */
+            tradingsymbol: string;
+            /** Exchange */
+            exchange: string;
+            /** Transaction Type */
+            transaction_type: string;
+            /** Product */
+            product: string;
+            /** Order Type */
+            order_type: string;
+            /** Purpose */
+            purpose: string;
+            /** Quantity */
+            quantity: number;
+            /** Price */
+            price?: number | null;
+            /** Trigger Price */
+            trigger_price?: number | null;
+            /** Filled Quantity */
+            filled_quantity: number;
+            /** Average Price */
+            average_price?: number | null;
+            /** Status */
+            status: string;
+            /** Message */
+            message?: string | null;
+            /** Fills */
+            fills?: components["schemas"]["OrderFillOut"][];
         };
         /**
          * PayoffOut
@@ -2058,6 +2177,79 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    list_orders_api_orders_get: {
+        parameters: {
+            query?: {
+                /** @description first IST date placed (default: no bound) */
+                start?: string | null;
+                /** @description last IST date placed, inclusive */
+                end?: string | null;
+                /** @description PENDING | COMPLETE | CANCELLED | REJECTED */
+                status?: string[] | null;
+                /** @description ENTRY | EXIT | SL | ADJUST */
+                purpose?: string[] | null;
+                /** @description paper | kite */
+                gateway?: string | null;
+                trade_id?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_order_api_orders__order_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -11,6 +11,7 @@ import {
   Menu,
   Moon,
   Radar,
+  ReceiptText,
   Sun,
   X,
   type LucideIcon,
@@ -30,6 +31,7 @@ type NavItem = { to: string; label: string; icon: LucideIcon; title: string; chi
 const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, title: 'Desk overview' },
   { to: '/positions', label: 'Positions', icon: Layers, title: 'Positions & trade tracking' },
+  { to: '/orders', label: 'Orders', icon: ReceiptText, title: 'Order book' },
   { to: '/scanner', label: 'Scanner', icon: Radar, title: 'ML-ranked candidates' },
   { to: '/chain', label: 'Option Chain', icon: Grid3x3, title: 'Option chain' },
   { to: '/events', label: 'Events', icon: CalendarDays, title: 'Market events' },

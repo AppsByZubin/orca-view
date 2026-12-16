@@ -8,6 +8,7 @@ import LoginPage from '@/pages/LoginPage'
 // Each page is its own download, fetched the first time you open it.
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
 const PositionsPage = lazy(() => import('@/pages/PositionsPage'))
+const OrdersPage = lazy(() => import('@/pages/OrdersPage'))
 const ScannerPage = lazy(() => import('@/pages/ScannerPage'))
 const ChainPage = lazy(() => import('@/pages/ChainPage'))
 const EventsPage = lazy(() => import('@/pages/EventsPage'))
@@ -27,6 +28,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/positions" element={<PositionsPage />} />
+          <Route path="/orders" element={<OrdersPage />} />
           <Route path="/scanner" element={<ScannerPage />} />
           <Route path="/chain" element={<ChainPage />} />
           <Route path="/events" element={<EventsPage />} />

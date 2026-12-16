@@ -8,6 +8,7 @@ import type {
   Candidate,
   EventSource,
   MarketEvent,
+  Order,
   Out,
   HistoryPoint,
   MarketContext,
@@ -157,7 +158,7 @@ function useRefreshTrades() {
   const qc = useQueryClient()
   return () =>
     Promise.all(
-      ['trades', 'portfolio', 'trade-history', 'trade-payoff'].map((k) =>
+      ['trades', 'portfolio', 'trade-history', 'trade-payoff', 'orders'].map((k) =>
         qc.invalidateQueries({ queryKey: [k] }),
       ),
     )
@@ -230,6 +231,23 @@ export const useTakeSignal = () => {
     },
   })
 }
+
+// ---- orders ---------------------------------------------------------------
+export type OrderQuery = {
+  start?: string // first IST date placed, "YYYY-MM-DD"
+  end?: string // last IST date placed, inclusive
+  trade_id?: number
+}
+
+/** Every order ORCA sent, newest first. Status/purpose filters are applied client-side. */
+export const useOrders = (q: OrderQuery) =>
+  useQuery({
+    queryKey: ['orders', q.start ?? '', q.end ?? '', q.trade_id ?? ''],
+    queryFn: (): Promise<Order[]> =>
+      call(api.GET('/api/orders', { params: { query: { ...q, limit: 2000 } } })),
+    refetchInterval: 10_000,
+    placeholderData: keepPreviousData,
+  })
 
 // ---- model ----------------------------------------------------------------
 /** Market-implied expiry distribution + per-strike probabilities. Follows the chain's cadence. */

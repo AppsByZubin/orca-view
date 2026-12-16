@@ -1,8 +1,8 @@
 // Positions: the trade book. Layout follows a classic options desk -
 // MTM curve on top, trade list on the left, selected trade on the right.
-import { Pencil, RefreshCw, Search, ShieldAlert, X } from 'lucide-react'
+import { Pencil, ReceiptText, RefreshCw, Search, ShieldAlert, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import {
   useExitLeg,
@@ -354,28 +354,36 @@ function TradeDetail({ trade: t }: { trade: Trade }) {
               {t.lot_size}
             </div>
           </div>
-          {open && (
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  track.mutate(t.id, {
-                    onSuccess: () => toast.success(`Trade #${t.id} marked`),
-                    onError: (e) => toast.error(e.message),
-                  })
-                }
-                disabled={track.isPending}
-              >
-                <RefreshCw className={cn(track.isPending && 'animate-spin')} />
-                Mark now
-              </Button>
-              <Button variant="destructive" size="sm" onClick={() => setConfirmExit(true)}>
-                <X />
-                Exit trade
-              </Button>
-            </div>
-          )}
+          <div className="flex gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/orders?trade=${t.id}`}>
+                <ReceiptText />
+                Orders
+              </Link>
+            </Button>
+            {open && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    track.mutate(t.id, {
+                      onSuccess: () => toast.success(`Trade #${t.id} marked`),
+                      onError: (e) => toast.error(e.message),
+                    })
+                  }
+                  disabled={track.isPending}
+                >
+                  <RefreshCw className={cn(track.isPending && 'animate-spin')} />
+                  Mark now
+                </Button>
+                <Button variant="destructive" size="sm" onClick={() => setConfirmExit(true)}>
+                  <X />
+                  Exit trade
+                </Button>
+              </>
+            )}
+          </div>
         </div>
 
         {/* stats */}
