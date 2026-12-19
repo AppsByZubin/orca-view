@@ -136,26 +136,32 @@ export function MtmChart({
   )
 }
 
-/** P&L at expiry across underlying prices, with spot and breakevens marked. */
+/**
+ * P&L at expiry across underlying prices, with spot and breakevens marked.
+ * `today`, on the same x points, adds the theoretical P&L now as a dashed line.
+ */
 export function PayoffChart({
   curve,
   spot,
   breakevens = [],
+  today,
   height = 220,
 }: {
   curve: [number, number][]
   spot: number
   breakevens?: number[]
+  today?: [number, number][]
   height?: number
 }) {
   const id = useId().replace(/:/g, '')
-  const data = curve.map(([x, y]) => ({ x, y }))
+  const nowAt = new Map((today ?? []).map(([x, y]) => [x, y]))
+  const data = curve.map(([x, y]) => ({ x, y, today: nowAt.get(x) }))
   const offset = zeroOffset(data.map((d) => d.y))
 
   return (
     <div className="money w-full min-w-0 overflow-hidden" style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
+        <ComposedChart data={data} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
           <SplitGradient id={id} offset={offset} />
           <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
           <XAxis
@@ -190,7 +196,10 @@ export function PayoffChart({
           <Tooltip
             {...tooltipStyle}
             labelFormatter={(x) => `At ${num(Number(x), 0)}`}
-            formatter={(v) => [inr(Number(v), { sign: true }), 'P&L at expiry']}
+            formatter={(v, name) => [
+              inr(Number(v), { sign: true }),
+              name === 'today' ? 'P&L today' : 'P&L at expiry',
+            ]}
           />
           <Area
             dataKey="y"
@@ -200,7 +209,18 @@ export function PayoffChart({
             fill={`url(#${id}-fill)`}
             isAnimationActive={false}
           />
-        </AreaChart>
+          {today && (
+            <Line
+              dataKey="today"
+              type="monotone"
+              stroke="var(--primary)"
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+              dot={false}
+              isAnimationActive={false}
+            />
+          )}
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   )

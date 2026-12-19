@@ -9,6 +9,7 @@ import LoginPage from '@/pages/LoginPage'
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
 const PositionsPage = lazy(() => import('@/pages/PositionsPage'))
 const OrdersPage = lazy(() => import('@/pages/OrdersPage'))
+const CustomOrderPage = lazy(() => import('@/pages/CustomOrderPage'))
 const ScannerPage = lazy(() => import('@/pages/ScannerPage'))
 const ChainPage = lazy(() => import('@/pages/ChainPage'))
 const EventsPage = lazy(() => import('@/pages/EventsPage'))
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/positions" element={<PositionsPage />} />
           <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/orders/custom" element={<CustomOrderPage />} />
           <Route path="/scanner" element={<ScannerPage />} />
           <Route path="/chain" element={<ChainPage />} />
           <Route path="/events" element={<EventsPage />} />

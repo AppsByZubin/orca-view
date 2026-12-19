@@ -258,6 +258,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trades/custom/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Custom Preview
+         * @description Price a hand-built leg set off the live chain: payoff, greeks, margin,
+         *     and the risk checks placing it would run. Nothing is stored.
+         */
+        post: operations["custom_preview_api_trades_custom_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trades/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Custom Trade
+         * @description Re-price the legs, run the risk checks, then create (and by default
+         *     enter) the trade. Entry is a market basket, like every ORCA entry.
+         */
+        post: operations["custom_trade_api_trades_custom_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trades/{trade_id}/enter": {
         parameters: {
             query?: never;
@@ -822,6 +864,162 @@ export interface components {
             density: number;
             /** P Below */
             p_below: number;
+        };
+        /**
+         * CustomLegIn
+         * @description One leg of a hand-built trade. Prices come from the live chain server-side.
+         */
+        CustomLegIn: {
+            /** Strike */
+            strike: number;
+            /**
+             * Option Type
+             * @enum {string}
+             */
+            option_type: "CE" | "PE";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "BUY" | "SELL";
+            /**
+             * Lots
+             * @default 1
+             */
+            lots: number;
+        };
+        /** CustomLegOut */
+        CustomLegOut: {
+            /** Strike */
+            strike: number;
+            /** Option Type */
+            option_type: string;
+            /** Side */
+            side: string;
+            /** Lots */
+            lots: number;
+            /** Lot Size */
+            lot_size: number;
+            /** Quantity */
+            quantity: number;
+            /** Price */
+            price: number;
+            /** Ltp */
+            ltp: number;
+            /** Bid */
+            bid?: number | null;
+            /** Ask */
+            ask?: number | null;
+            /** Iv */
+            iv?: number | null;
+            /** Delta */
+            delta?: number | null;
+            /** Theta */
+            theta?: number | null;
+            /** Vega */
+            vega?: number | null;
+            /** Tradingsymbol */
+            tradingsymbol: string;
+            /** Instrument Key */
+            instrument_key: string;
+        };
+        /** CustomLegsRequest */
+        CustomLegsRequest: {
+            /** Underlying */
+            underlying: string;
+            /**
+             * Expiry
+             * Format: date
+             */
+            expiry: string;
+            /** Legs */
+            legs: components["schemas"]["CustomLegIn"][];
+        };
+        /**
+         * CustomPreviewOut
+         * @description A custom trade priced off the live chain. max_profit/max_loss are P&L
+         *     values (a loss is negative); null means unlimited. net_credit is the whole
+         *     position's premium: positive collects, negative pays.
+         */
+        CustomPreviewOut: {
+            /** Underlying */
+            underlying: string;
+            /**
+             * Expiry
+             * Format: date
+             */
+            expiry: string;
+            /** Spot */
+            spot: number;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** Source */
+            source: string;
+            /** Dte */
+            dte: number;
+            /** Legs */
+            legs: components["schemas"]["CustomLegOut"][];
+            /** Net Credit */
+            net_credit: number;
+            /** Max Profit */
+            max_profit?: number | null;
+            /** Max Loss */
+            max_loss?: number | null;
+            /** Breakevens */
+            breakevens?: number[];
+            /** Prob Of Profit */
+            prob_of_profit?: number | null;
+            /** Margin Estimate */
+            margin_estimate?: number | null;
+            /** Net Delta */
+            net_delta: number;
+            /** Net Gamma */
+            net_gamma: number;
+            /** Net Theta */
+            net_theta: number;
+            /** Net Vega */
+            net_vega: number;
+            /** Curve */
+            curve?: number[][];
+            /** Curve Today */
+            curve_today?: number[][];
+            /** Violations */
+            violations?: string[];
+            /** Warnings */
+            warnings?: string[];
+            /** Can Place */
+            can_place: boolean;
+        };
+        /** CustomTradeRequest */
+        CustomTradeRequest: {
+            /** Underlying */
+            underlying: string;
+            /**
+             * Expiry
+             * Format: date
+             */
+            expiry: string;
+            /** Legs */
+            legs: components["schemas"]["CustomLegIn"][];
+            /**
+             * Place
+             * @default true
+             */
+            place: boolean;
+            /**
+             * Auto Exit
+             * @default false
+             */
+            auto_exit: boolean;
+            /** Notes */
+            notes?: string | null;
+            /** Stop Loss Amount */
+            stop_loss_amount?: number | null;
+            /** Target Amount */
+            target_amount?: number | null;
         };
         /** EventSourceOut */
         EventSourceOut: {
@@ -1983,6 +2181,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ManualTradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    custom_preview_api_trades_custom_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomLegsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    custom_trade_api_trades_custom_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomTradeRequest"];
             };
         };
         responses: {

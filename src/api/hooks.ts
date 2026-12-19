@@ -6,6 +6,9 @@ import type {
   BrokerId,
   BrokerToken,
   Candidate,
+  CustomLegsRequest,
+  CustomPreview,
+  CustomTradeRequest,
   EventSource,
   MarketEvent,
   Order,
@@ -246,6 +249,31 @@ export const useTakeSignal = () => {
       void qc.invalidateQueries({ queryKey: ['signals'] })
       return refresh()
     },
+  })
+}
+
+// ---- custom trades --------------------------------------------------------
+/**
+ * Live pricing of a hand-built leg set: payoff, greeks, margin and the risk
+ * checks placing it would run. Re-priced on the chain's 15-second cadence.
+ */
+export const useCustomPreview = (order: CustomLegsRequest | null) =>
+  useQuery({
+    queryKey: ['custom-preview', order],
+    enabled: order !== null && order.legs.length > 0,
+    queryFn: (): Promise<CustomPreview> =>
+      call(api.POST('/api/trades/custom/preview', { body: order! })),
+    refetchInterval: 15_000,
+    placeholderData: keepPreviousData,
+    retry: false, // a 422 (bad leg) will not fix itself
+  })
+
+export const usePlaceCustom = () => {
+  const refresh = useRefreshTrades()
+  return useMutation({
+    mutationFn: (body: CustomTradeRequest): Promise<Trade> =>
+      call(api.POST('/api/trades/custom', { body })),
+    onSuccess: refresh,
   })
 }
 
