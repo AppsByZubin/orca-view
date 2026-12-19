@@ -1,11 +1,19 @@
 // Custom order: hand-pick legs off the option chain (here or on the Option
 // Chain page), see the payoff, greeks, margin and risk checks priced live by
 // ORCA, then place it as one trade.
-import { Minus, Plus, Send, Trash2, X } from 'lucide-react'
+import { Loader2, Minus, Plus, Send, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { useChain, useCustomPreview, useExpiries, useHealth, usePlaceCustom } from '@/api/hooks'
+import {
+  useAdjustCustom,
+  useChain,
+  useCustomPreview,
+  useExpiries,
+  useHealth,
+  usePlaceCustom,
+  useUnderlyings,
+} from '@/api/hooks'
 import type { CustomLegsRequest, CustomPreview, CustomTradeRequest, OptionQuote } from '@/api/types'
 import { PayoffChart } from '@/components/charts'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -17,6 +25,7 @@ import { Switch } from '@/components/ui/switch'
 import {
   clearBasket,
   removeLeg,
+  setLegs,
   setTarget,
   updateLeg,
   useBasket,
@@ -47,8 +56,14 @@ export default function CustomOrderPage() {
     [sym, exp, basket.legs],
   )
   const preview = useCustomPreview(order)
-  // Ignore a preview that belongs to an earlier leg set (kept while refetching).
-  const p = preview.data && order && samePricedLegs(preview.data, order) ? preview.data : undefined
+  // While a change re-prices, the last answer stays on screen, dimmed - but
+  // only for the same underlying and expiry, and never placeable.
+  const p =
+    preview.data && order && preview.data.underlying === sym && preview.data.expiry === exp
+      ? preview.data
+      : undefined
+  const stale = !!p && !!order && !samePricedLegs(p, order)
+  const step = useUnderlyings().data?.find((u) => u.symbol === sym)?.strike_step
 
   return (
     <div className="space-y-4">
@@ -92,7 +107,17 @@ export default function CustomOrderPage() {
 
         <div className="min-w-0 space-y-4">
           <Panel
-            title={`Legs${basket.legs.length ? ` (${basket.legs.length})` : ''}`}
+            title={
+              <span className="flex items-center gap-2">
+                Legs{basket.legs.length ? ` (${basket.legs.length})` : ''}
+                {p?.structure.name && !stale && (
+                  <span className="font-normal text-muted-foreground">· {p.structure.name}</span>
+                )}
+                {(stale || preview.isFetching) && order && (
+                  <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+                )}
+              </span>
+            }
             bodyClassName="p-0"
           >
             {basket.legs.length === 0 ? (
@@ -101,7 +126,10 @@ export default function CustomOrderPage() {
                 strike to add a leg - here or on the Option Chain page.
               </StateMessage>
             ) : (
-              <LegsTable legs={basket.legs} preview={p} />
+              <>
+                <LegsTable legs={basket.legs} preview={p} step={step} />
+                {order && <Adjusters order={order} preview={stale ? undefined : p} />}
+              </>
             )}
           </Panel>
 
@@ -109,6 +137,7 @@ export default function CustomOrderPage() {
             <PreviewPanels
               order={order}
               preview={p}
+              stale={stale}
               pending={preview.isPending || (preview.isFetching && !p)}
               error={preview.isError ? preview.error.message : undefined}
             />
@@ -239,7 +268,23 @@ function StrikePicker({ symbol, expiry }: { symbol: string; expiry: string }) {
 }
 
 // ---- legs -------------------------------------------------------------------
-function LegsTable({ legs, preview }: { legs: BasketLeg[]; preview?: CustomPreview }) {
+function LegsTable({
+  legs,
+  preview,
+  step,
+}: {
+  legs: BasketLeg[]
+  preview?: CustomPreview
+  step?: number
+}) {
+  // Move one leg a strike; refuse to land on a contract another leg holds.
+  const moveStrike = (i: number, by: number) => {
+    if (!step) return
+    const strike = legs[i].strike + by * step
+    if (legs.some((o, j) => j !== i && o.strike === strike && o.option_type === legs[i].option_type))
+      return toast.error(`${num(strike, 0)} ${legs[i].option_type} is already a leg`)
+    if (strike > 0) updateLeg(i, { strike })
+  }
   const head = 'px-3 py-2 text-[10px] font-semibold tracking-wide uppercase text-muted-foreground'
   return (
     <div className="overflow-x-auto">
@@ -247,7 +292,7 @@ function LegsTable({ legs, preview }: { legs: BasketLeg[]; preview?: CustomPrevi
         <thead className="border-b">
           <tr>
             <th className={cn(head, 'text-left')}>Side</th>
-            <th className={cn(head, 'text-left')}>Contract</th>
+            <th className={cn(head, 'text-left')}>Strike</th>
             <th className={cn(head, 'text-center')}>Lots</th>
             <th className={cn(head, 'text-right')}>Qty</th>
             <th className={cn(head, 'text-right')} title="Sells at bid, buys at ask; LTP when there is no quote">
@@ -261,7 +306,10 @@ function LegsTable({ legs, preview }: { legs: BasketLeg[]; preview?: CustomPrevi
         </thead>
         <tbody>
           {legs.map((l, i) => {
-            const q = preview?.legs[i]
+            // By contract, not position: a stale preview may predate this leg's strike.
+            const q = preview?.legs.find(
+              (x) => x.strike === l.strike && x.option_type === l.option_type,
+            )
             return (
               <tr key={`${l.strike}${l.option_type}`} className="border-b last:border-0">
                 <td className="px-3 py-1.5">
@@ -274,7 +322,28 @@ function LegsTable({ legs, preview }: { legs: BasketLeg[]; preview?: CustomPrevi
                   </button>
                 </td>
                 <td className="px-3 py-1.5">
-                  <span className="num font-semibold">{num(l.strike, 0)}</span> {l.option_type}
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      onClick={() => moveStrike(i, -1)}
+                      disabled={!step}
+                      aria-label={`${num(l.strike, 0)} ${l.option_type}: one strike down`}
+                    >
+                      <Minus />
+                    </Button>
+                    <span className="num w-14 text-center font-semibold">{num(l.strike, 0)}</span>
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      onClick={() => moveStrike(i, 1)}
+                      disabled={!step}
+                      aria-label={`${num(l.strike, 0)} ${l.option_type}: one strike up`}
+                    >
+                      <Plus />
+                    </Button>
+                    <span className="ml-1">{l.option_type}</span>
+                  </div>
                 </td>
                 <td className="px-3 py-1.5">
                   <div className="flex items-center justify-center gap-1">
@@ -300,7 +369,7 @@ function LegsTable({ legs, preview }: { legs: BasketLeg[]; preview?: CustomPrevi
                   </div>
                 </td>
                 <td className="num px-3 py-1.5 text-right text-muted-foreground">
-                  {q ? q.quantity : '—'}
+                  {q ? l.lots * q.lot_size : '—'}
                 </td>
                 <td className="num px-3 py-1.5 text-right font-semibold">{q ? num(q.price) : '—'}</td>
                 <td className="num px-3 py-1.5 text-right">{q ? num(q.ltp) : '—'}</td>
@@ -325,15 +394,85 @@ function LegsTable({ legs, preview }: { legs: BasketLeg[]; preview?: CustomPrevi
   )
 }
 
+// ---- shift / width / hedge -------------------------------------------------------
+type Move = 'shift' | 'width' | 'hedge'
+
+/**
+ * Move the whole position (shift), the sold strikes apart or together
+ * (width), or the bought hedges (hedge), one strike per click. The server
+ * works out the new strikes and checks they are listed; the payoff then
+ * re-prices on its own because the legs changed.
+ */
+function Adjusters({ order, preview: p }: { order: CustomLegsRequest; preview?: CustomPreview }) {
+  const adjust = useAdjustCustom()
+  const s = p?.structure
+  const move = (what: Move, by: number) =>
+    adjust.mutate(
+      { ...order, shift: 0, width: 0, hedge: 0, [what]: by },
+      {
+        onSuccess: (r) => setLegs(r.legs),
+        onError: (e) => toast.error(e.message),
+      },
+    )
+  const busy = adjust.isPending || !p
+  const item = (what: Move, label: string, value: string, enabled: boolean, hint: string) => (
+    <div className="flex items-center gap-2" title={hint}>
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <div className="flex items-center rounded-md border bg-panel">
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          disabled={busy || !enabled}
+          onClick={() => move(what, -1)}
+          aria-label={`${label} down`}
+        >
+          <Minus />
+        </Button>
+        <span className="num w-12 text-center text-sm font-semibold">{value}</span>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          disabled={busy || !enabled}
+          onClick={() => move(what, 1)}
+          aria-label={`${label} up`}
+        >
+          <Plus />
+        </Button>
+      </div>
+    </div>
+  )
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t px-3 py-2.5">
+      {item('shift', 'Shift', '-', true, 'Move every leg one strike up or down')}
+      {item(
+        'width',
+        'Width',
+        s?.width != null ? num(s.width, 0) : '-',
+        !!s?.can_width,
+        'Distance between the sold put and the sold call; each click moves both one strike, the hedges follow',
+      )}
+      {item(
+        'hedge',
+        'Hedge',
+        s?.hedge != null ? num(s.hedge, 0) : '-',
+        !!s?.can_hedge,
+        'Distance from each sold leg to the hedge bought against it; each click moves the hedges one strike',
+      )}
+    </div>
+  )
+}
+
 // ---- payoff, risk and placing --------------------------------------------------
 function PreviewPanels({
   order,
   preview: p,
+  stale,
   pending,
   error,
 }: {
   order: CustomLegsRequest
   preview?: CustomPreview
+  stale: boolean
   pending: boolean
   error?: string
 }) {
@@ -342,8 +481,16 @@ function PreviewPanels({
 
   const credit = p.net_credit >= 0
   return (
-    <>
-      <Panel title="Payoff" bodyClassName="space-y-4">
+    <div className={cn('space-y-4 transition-opacity', stale && 'pointer-events-none opacity-50')}>
+      <Panel
+        title={
+          <span className="flex items-center gap-2">
+            Payoff
+            {stale && <span className="font-normal text-muted-foreground">recalculating…</span>}
+          </span>
+        }
+        bodyClassName="space-y-4"
+      >
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           <Stat
             label={credit ? 'Net credit' : 'Net debit'}
@@ -395,12 +542,20 @@ function PreviewPanels({
         </p>
       </Panel>
 
-      <PlacePanel order={order} preview={p} />
-    </>
+      <PlacePanel order={order} preview={p} disabled={stale} />
+    </div>
   )
 }
 
-function PlacePanel({ order, preview: p }: { order: CustomLegsRequest; preview: CustomPreview }) {
+function PlacePanel({
+  order,
+  preview: p,
+  disabled,
+}: {
+  order: CustomLegsRequest
+  preview: CustomPreview
+  disabled: boolean
+}) {
   const health = useHealth()
   const place = usePlaceCustom()
   const navigate = useNavigate()
@@ -473,10 +628,10 @@ function PlacePanel({ order, preview: p }: { order: CustomLegsRequest; preview: 
           Auto-exit on stop / target
         </label>
         <div className="ml-auto flex gap-2">
-          <Button variant="outline" size="sm" disabled={!p.can_place} onClick={() => setConfirm('draft')}>
+          <Button variant="outline" size="sm" disabled={disabled || !p.can_place} onClick={() => setConfirm('draft')}>
             Save draft
           </Button>
-          <Button size="sm" disabled={!p.can_place} onClick={() => setConfirm('place')}>
+          <Button size="sm" disabled={disabled || !p.can_place} onClick={() => setConfirm('place')}>
             <Send />
             Place order
           </Button>

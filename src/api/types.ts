@@ -34,6 +34,8 @@ export type MarketEvent = Out<S['MarketEventOut']>
 export type EventSource = Out<S['EventSourceOut']>
 export type CustomPreview = Out<S['CustomPreviewOut']>
 export type CustomPreviewLeg = Out<S['CustomLegOut']>
+export type CustomStructure = Out<S['CustomStructureOut']>
+export type CustomAdjust = Out<S['CustomAdjustOut']>
 export type BrokerId = 'kite' | 'upstox'
 
 /** POST /api/market/resync - typed `dict` server-side, so spelled out here. */
@@ -51,6 +53,7 @@ export type TradeUpdate = S['TradeUpdateRequest']
 export type TrainRequest = S['TrainRequest']
 export type CustomLegsRequest = S['CustomLegsRequest']
 export type CustomTradeRequest = S['CustomTradeRequest']
+export type CustomAdjustRequest = S['CustomAdjustRequest']
 
 // These endpoints return plain dicts in ORCA, so OpenAPI has no schema for
 // them. Typed by hand from orca/services/tracker.py and orca/web/api/*.py -

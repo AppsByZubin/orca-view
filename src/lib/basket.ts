@@ -102,6 +102,12 @@ export function setTarget(underlying: string, expiry: string) {
   write({ underlying, expiry, legs: b.underlying === underlying ? b.legs : [] })
 }
 
+/** Replace every leg at once (after a shift / width / hedge move). */
+export function setLegs(legs: BasketLeg[]) {
+  const b = read()
+  write({ ...b, legs })
+}
+
 export function clearBasket() {
   const b = read()
   write({ ...b, legs: [] })

@@ -279,6 +279,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trades/custom/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Custom Adjust
+         * @description Shift the whole position, widen/narrow the sold body, or move the
+         *     hedges - each in strike steps. Returns the new legs; price them with
+         *     /trades/custom/preview.
+         */
+        post: operations["custom_adjust_api_trades_custom_adjust_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trades/custom": {
         parameters: {
             query?: never;
@@ -865,6 +887,42 @@ export interface components {
             /** P Below */
             p_below: number;
         };
+        /** CustomAdjustOut */
+        CustomAdjustOut: {
+            /** Legs */
+            legs: components["schemas"]["CustomLegIn"][];
+            structure: components["schemas"]["CustomStructureOut"];
+        };
+        /**
+         * CustomAdjustRequest
+         * @description Move the legs, each value in strike steps (negative moves down/in).
+         */
+        CustomAdjustRequest: {
+            /** Underlying */
+            underlying: string;
+            /**
+             * Expiry
+             * Format: date
+             */
+            expiry: string;
+            /** Legs */
+            legs: components["schemas"]["CustomLegIn"][];
+            /**
+             * Shift
+             * @default 0
+             */
+            shift: number;
+            /**
+             * Width
+             * @default 0
+             */
+            width: number;
+            /**
+             * Hedge
+             * @default 0
+             */
+            hedge: number;
+        };
         /**
          * CustomLegIn
          * @description One leg of a hand-built trade. Prices come from the live chain server-side.
@@ -986,12 +1044,29 @@ export interface components {
             curve?: number[][];
             /** Curve Today */
             curve_today?: number[][];
+            structure: components["schemas"]["CustomStructureOut"];
             /** Violations */
             violations?: string[];
             /** Warnings */
             warnings?: string[];
             /** Can Place */
             can_place: boolean;
+        };
+        /**
+         * CustomStructureOut
+         * @description What the leg set is, and the distances Shift / Width / Hedge act on.
+         */
+        CustomStructureOut: {
+            /** Name */
+            name: string;
+            /** Width */
+            width?: number | null;
+            /** Hedge */
+            hedge?: number | null;
+            /** Can Width */
+            can_width: boolean;
+            /** Can Hedge */
+            can_hedge: boolean;
         };
         /** CustomTradeRequest */
         CustomTradeRequest: {
@@ -2224,6 +2299,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    custom_adjust_api_trades_custom_adjust_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomAdjustRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomAdjustOut"];
                 };
             };
             /** @description Validation Error */

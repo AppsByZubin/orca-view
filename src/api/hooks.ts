@@ -6,6 +6,8 @@ import type {
   BrokerId,
   BrokerToken,
   Candidate,
+  CustomAdjust,
+  CustomAdjustRequest,
   CustomLegsRequest,
   CustomPreview,
   CustomTradeRequest,
@@ -266,6 +268,13 @@ export const useCustomPreview = (order: CustomLegsRequest | null) =>
     refetchInterval: 15_000,
     placeholderData: keepPreviousData,
     retry: false, // a 422 (bad leg) will not fix itself
+  })
+
+/** Shift / width / hedge, in strike steps. The server returns the moved legs. */
+export const useAdjustCustom = () =>
+  useMutation({
+    mutationFn: (body: CustomAdjustRequest): Promise<CustomAdjust> =>
+      call(api.POST('/api/trades/custom/adjust', { body })),
   })
 
 export const usePlaceCustom = () => {
