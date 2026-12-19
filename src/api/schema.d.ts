@@ -376,6 +376,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trades/{trade_id}/exit-legs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exit Legs
+         * @description Close a chosen set of legs in one go - sold legs first, hedges last.
+         */
+        post: operations["exit_legs_api_trades__trade_id__exit_legs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trades/{trade_id}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Position
+         * @description The trade marked at live LTPs: booked / unbooked P&L, max profit / loss,
+         *     breakevens, greeks and decay. Read-only - nothing is stored and no exit
+         *     rule runs, so it is safe to poll.
+         */
+        get: operations["position_api_trades__trade_id__position_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trades/{trade_id}/track": {
         parameters: {
             query?: never;
@@ -1142,6 +1184,16 @@ export interface components {
             /** Next Due At */
             next_due_at?: string | null;
         };
+        /** ExitLegsRequest */
+        ExitLegsRequest: {
+            /** Leg Ids */
+            leg_ids: number[];
+            /**
+             * Reason
+             * @default manual-legs
+             */
+            reason: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1500,6 +1552,121 @@ export interface components {
             curve?: number[][];
             /** Current Mtm */
             current_mtm?: number | null;
+        };
+        /** PositionLegOut */
+        PositionLegOut: {
+            /** Id */
+            id: number;
+            /** Strike */
+            strike: number;
+            /** Option Type */
+            option_type: string;
+            /** Side */
+            side: string;
+            /** Status */
+            status: string;
+            /** Lots */
+            lots: number;
+            /** Quantity */
+            quantity: number;
+            /** Avg */
+            avg?: number | null;
+            /** Ltp */
+            ltp?: number | null;
+            /** Exit Price */
+            exit_price?: number | null;
+            /** Booked */
+            booked: number;
+            /** Unbooked */
+            unbooked: number;
+            /** Pnl */
+            pnl: number;
+            /** Live */
+            live: boolean;
+            /**
+             * Tradingsymbol
+             * @default
+             */
+            tradingsymbol: string;
+            /** Delta */
+            delta?: number | null;
+            /** Gamma */
+            gamma?: number | null;
+            /** Theta */
+            theta?: number | null;
+            /** Vega */
+            vega?: number | null;
+        };
+        /**
+         * PositionOut
+         * @description A trade marked at live prices, read-only (nothing is stored). P&L
+         *     figures are rupees; max_profit/max_loss are P&L at expiry including what
+         *     is booked, null meaning unlimited. decay is the time value still in the
+         *     open legs: what the position earns (+) or pays (-) by expiry if spot holds.
+         */
+        PositionOut: {
+            /** Trade Id */
+            trade_id: number;
+            /** Underlying */
+            underlying: string;
+            /**
+             * Expiry
+             * Format: date
+             */
+            expiry: string;
+            /** Dte */
+            dte: number;
+            /** Status */
+            status: string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** Source */
+            source: string;
+            /** Lot Size */
+            lot_size: number;
+            /** Spot */
+            spot?: number | null;
+            /** Prev Close */
+            prev_close?: number | null;
+            /** Change */
+            change?: number | null;
+            /** Change Pct */
+            change_pct?: number | null;
+            /** Total Pnl */
+            total_pnl: number;
+            /** Booked */
+            booked: number;
+            /** Unbooked */
+            unbooked: number;
+            /** Charges */
+            charges: number;
+            /** Max Profit */
+            max_profit?: number | null;
+            /** Max Loss */
+            max_loss?: number | null;
+            /** Breakevens */
+            breakevens?: number[];
+            /** Delta */
+            delta: number;
+            /** Delta Fut */
+            delta_fut: number;
+            /** Gamma */
+            gamma: number;
+            /** Theta */
+            theta: number;
+            /** Vega */
+            vega: number;
+            /** Decay */
+            decay: number;
+            /** Margin Blocked */
+            margin_blocked?: number | null;
+            /** Legs */
+            legs?: components["schemas"]["PositionLegOut"][];
+            /** Warnings */
+            warnings?: string[];
         };
         /** ProbabilityOut */
         ProbabilityOut: {
@@ -2474,6 +2641,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TradeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exit_legs_api_trades__trade_id__exit_legs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trade_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExitLegsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    position_api_trades__trade_id__position_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trade_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionOut"];
                 };
             };
             /** @description Validation Error */

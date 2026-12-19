@@ -20,6 +20,7 @@ import type {
   ModelFeatures,
   Probability,
   Portfolio,
+  Position,
   ResyncResult,
   ScanRequest,
   TrackAllResult,
@@ -175,12 +176,27 @@ export const usePayoff = (tradeId?: number) =>
     refetchInterval: 30_000,
   })
 
+/**
+ * A trade marked at live LTPs - booked / unbooked, max profit / loss,
+ * breakevens, greeks, decay. Read-only server-side, so it is polled every
+ * 10 s while the position is open; a closed one is fetched once.
+ */
+export const usePosition = (tradeId: number | undefined, live: boolean) =>
+  useQuery({
+    queryKey: ['trade-position', tradeId],
+    enabled: tradeId !== undefined,
+    queryFn: (): Promise<Position> =>
+      call(api.GET('/api/trades/{trade_id}/position', { params: { path: { trade_id: tradeId! } } })),
+    refetchInterval: live ? 10_000 : false,
+    placeholderData: keepPreviousData,
+  })
+
 /** After any trade change, refresh everything that shows trade data. */
 function useRefreshTrades() {
   const qc = useQueryClient()
   return () =>
     Promise.all(
-      ['trades', 'portfolio', 'trade-history', 'trade-payoff', 'orders'].map((k) =>
+      ['trades', 'portfolio', 'trade-history', 'trade-payoff', 'trade-position', 'orders'].map((k) =>
         qc.invalidateQueries({ queryKey: [k] }),
       ),
     )
@@ -224,6 +240,21 @@ export const useExitLeg = () => {
       call(
         api.POST('/api/trades/{trade_id}/legs/{leg_id}/exit', {
           params: { path: { trade_id: tradeId, leg_id: legId }, query: { reason: 'manual-ui' } },
+        }),
+      ),
+    onSuccess: refresh,
+  })
+}
+
+/** Close a chosen set of legs together (sold legs first, hedges last). */
+export const useExitLegs = () => {
+  const refresh = useRefreshTrades()
+  return useMutation({
+    mutationFn: ({ tradeId, legIds }: { tradeId: number; legIds: number[] }): Promise<Trade> =>
+      call(
+        api.POST('/api/trades/{trade_id}/exit-legs', {
+          params: { path: { trade_id: tradeId } },
+          body: { leg_ids: legIds, reason: 'manual-ui' },
         }),
       ),
     onSuccess: refresh,

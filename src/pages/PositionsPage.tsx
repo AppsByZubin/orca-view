@@ -1,25 +1,23 @@
 // Positions: the trade book. Layout follows a classic options desk -
 // MTM curve on top, trade list on the left, selected trade on the right.
-import { Pencil, ReceiptText, RefreshCw, Search, ShieldAlert, X } from 'lucide-react'
+import { Pencil, RefreshCw, Search, ShieldAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import {
-  useExitLeg,
   useExitTrade,
   usePayoff,
   useTrackAll,
-  useTrackTrade,
   useTradeHistory,
   useTrades,
   useUpdateTrade,
 } from '@/api/hooks'
-import type { Alert, Trade, TradeLeg } from '@/api/types'
+import type { Alert, Trade } from '@/api/types'
 import { MtmChart, PayoffChart } from '@/components/charts'
+import { PositionCard } from '@/components/PositionCard'
 import {
   Money,
   Panel,
-  Pills,
   Segmented,
   Stat,
   StateMessage,
@@ -321,11 +319,8 @@ function TradeRow({
 }
 
 function TradeDetail({ trade: t }: { trade: Trade }) {
-  const track = useTrackTrade()
   const exitTrade = useExitTrade()
   const [confirmExit, setConfirmExit] = useState(false)
-  const open = isOpen(t)
-  const spot = usePayoff(t.id).data?.spot
 
   const doExit = () =>
     exitTrade.mutate(t.id, {
@@ -338,81 +333,13 @@ function TradeDetail({ trade: t }: { trade: Trade }) {
 
   return (
     <div className="min-w-0 space-y-4">
-      <Panel bodyClassName="space-y-5">
-        {/* header */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 className="text-xl font-bold text-primary">{t.underlying}</h2>
-              {spot != null && <span className="num text-sm">{num(spot)}</span>}
-              <Tag tone={statusTone(t.status)}>{t.status}</Tag>
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">
-              #{t.id} · {humanize(t.template)} · {t.strategy_id} · Expiry{' '}
-              {expiryLabel(t.expiry, true)}
-              {open && ` (${daysTo(t.expiry)}d)`} · {t.lots} lot{t.lots === 1 ? '' : 's'} ×{' '}
-              {t.lot_size}
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link to={`/orders?trade=${t.id}`}>
-                <ReceiptText />
-                Orders
-              </Link>
-            </Button>
-            {open && (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    track.mutate(t.id, {
-                      onSuccess: () => toast.success(`Trade #${t.id} marked`),
-                      onError: (e) => toast.error(e.message),
-                    })
-                  }
-                  disabled={track.isPending}
-                >
-                  <RefreshCw className={cn(track.isPending && 'animate-spin')} />
-                  Mark now
-                </Button>
-                <Button variant="destructive" size="sm" onClick={() => setConfirmExit(true)}>
-                  <X />
-                  Exit trade
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
+      {/* Keyed by trade so the leg selection starts fresh for each one. */}
+      <PositionCard key={t.id} trade={t} onExitAll={() => setConfirmExit(true)} />
 
-        {/* stats */}
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4 2xl:grid-cols-8">
-          <Stat label="Total P&L" value={<Money value={t.total_pnl} pnl />} />
-          <Stat label="Realized" value={<Money value={t.realized_pnl} pnl />} />
-          <Stat label="Unrealized" value={<Money value={t.unrealized_pnl} pnl />} />
-          <Stat label="Entry credit" value={<Money value={t.entry_credit} />} />
-          <Stat label="Charges" value={<Money value={t.charges} />} />
-          <Stat
-            label="Theta / day"
-            value={<Money value={t.net_theta} pnl />}
-            sub={`Δ ${num(t.net_delta)} · Vega ${num(t.net_vega, 0)}`}
-          />
-          <Stat
-            label="Margin"
-            value={<Money value={t.margin_blocked} compact />}
-          />
-          <Stat
-            label="Last marked"
-            value={<span className="text-sm">{dateTimeIST(t.last_tracked_at)}</span>}
-            sub={t.exit_ts ? `Exited ${dateTimeIST(t.exit_ts)}` : `Entered ${dateTimeIST(t.entry_ts)}`}
-          />
-        </div>
-
+      <Panel title="Exit rules">
         <ExitRules trade={t} />
       </Panel>
 
-      <LegsPanel trade={t} />
       <PayoffPanel trade={t} />
 
       <ConfirmDialog
@@ -592,127 +519,6 @@ function EditRulesDialog({
         </label>
       </div>
     </ConfirmDialog>
-  )
-}
-
-type LegFilter = 'all' | 'OPEN' | 'CLOSED'
-
-function LegsPanel({ trade: t }: { trade: Trade }) {
-  const [filter, setFilter] = useState<LegFilter>('all')
-  const [exiting, setExiting] = useState<TradeLeg | null>(null)
-  const exitLeg = useExitLeg()
-  const legs = t.legs.filter((l) => filter === 'all' || l.status === filter)
-  const open = isOpen(t)
-
-  const head = 'px-2.5 py-2 text-[10px] font-semibold tracking-wide uppercase text-muted-foreground'
-  const cell = 'px-2.5 py-2.5 num text-right'
-
-  return (
-    <Panel
-      title="Legs"
-      actions={
-        <Pills
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: 'all', label: `All ${t.legs.length}` },
-            { value: 'OPEN', label: `Open ${t.legs.filter((l) => l.status === 'OPEN').length}` },
-            { value: 'CLOSED', label: `Closed ${t.legs.filter((l) => l.status === 'CLOSED').length}` },
-          ]}
-        />
-      }
-      bodyClassName="p-0 overflow-x-auto"
-    >
-      <table className="w-full min-w-[760px] text-[13px] whitespace-nowrap">
-        <thead className="border-b bg-panel/60">
-          <tr>
-            <th className={cn(head, 'text-left')}>Instrument</th>
-            <th className={cn(head, 'text-right')}>Qty</th>
-            <th className={cn(head, 'text-right')}>Entry</th>
-            <th className={cn(head, 'text-right')}>LTP</th>
-            <th className={cn(head, 'text-right')}>Exit</th>
-            <th className={cn(head, 'text-right')}>Δ</th>
-            <th className={cn(head, 'text-right')}>Θ</th>
-            <th className={cn(head, 'text-right')}>P&amp;L</th>
-            {open && <th className={head} />}
-          </tr>
-        </thead>
-        <tbody>
-          {legs.map((l) => {
-            const total = l.realized_pnl + l.unrealized_pnl
-            const qty = l.side === 'SELL' ? -l.quantity : l.quantity
-            return (
-              <tr key={l.id} className={cn('border-b last:border-0', l.status !== 'OPEN' && 'opacity-60')}>
-                <td className="px-2.5 py-2.5">
-                  <div className="flex items-center gap-2 font-medium">
-                    <Tag tone={l.side === 'SELL' ? 'loss' : 'profit'}>{l.side}</Tag>
-                    <span className="num">{num(l.strike, 0)}</span> {l.option_type}
-                    {l.status !== 'OPEN' && <Tag>{l.status}</Tag>}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {t.underlying} {expiryLabel(t.expiry)} · {l.tradingsymbol || '—'}
-                  </div>
-                </td>
-                <td className={cn(cell, qty < 0 ? 'text-loss' : 'text-profit')}>{qty}</td>
-                <td className={cell}>{num(l.entry_price)}</td>
-                <td className={cell}>{num(l.ltp)}</td>
-                <td className={cell}>{num(l.exit_price)}</td>
-                <td className={cell}>{num(l.delta)}</td>
-                <td className={cell}>{num(l.theta)}</td>
-                <td className={cn(cell, 'font-semibold')}>
-                  <Money value={total} pnl />
-                  <div className="text-[10px] font-normal text-muted-foreground">
-                    {l.status === 'OPEN' ? 'unrealized' : 'realized'}
-                  </div>
-                </td>
-                {open && (
-                  <td className="px-2.5 py-2.5 text-right">
-                    {l.status === 'OPEN' && (
-                      <Button variant="ghost" size="xs" onClick={() => setExiting(l)}>
-                        Exit leg
-                      </Button>
-                    )}
-                  </td>
-                )}
-              </tr>
-            )
-          })}
-          {legs.length === 0 && (
-            <tr>
-              <td colSpan={9}>
-                <StateMessage kind="empty">No legs in this view.</StateMessage>
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-
-      <ConfirmDialog
-        open={exiting !== null}
-        onOpenChange={(o) => !o && setExiting(null)}
-        title="Exit one leg?"
-        description={
-          exiting &&
-          `${exiting.side === 'SELL' ? 'Buy back' : 'Sell'} ${exiting.quantity} × ${t.underlying} ${num(exiting.strike, 0)} ${exiting.option_type}. The rest of the trade stays open.`
-        }
-        confirmLabel="Exit leg"
-        destructive
-        pending={exitLeg.isPending}
-        onConfirm={() =>
-          exiting &&
-          exitLeg.mutate(
-            { tradeId: t.id, legId: exiting.id },
-            {
-              onSuccess: () => {
-                toast.success('Leg exited')
-                setExiting(null)
-              },
-              onError: (e) => toast.error(e.message),
-            },
-          )
-        }
-      />
-    </Panel>
   )
 }
 
