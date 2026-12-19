@@ -290,9 +290,9 @@ export interface paths {
         put?: never;
         /**
          * Custom Adjust
-         * @description Shift the whole position, widen/narrow the sold body, or move the
-         *     hedges - each in strike steps. Returns the new legs; price them with
-         *     /trades/custom/preview.
+         * @description Shift the whole position, widen/narrow the sold body, move the
+         *     hedges (each in strike steps), or scale every leg's lots together.
+         *     Returns the new legs; price them with /trades/custom/preview.
          */
         post: operations["custom_adjust_api_trades_custom_adjust_post"];
         delete?: never;
@@ -895,7 +895,8 @@ export interface components {
         };
         /**
          * CustomAdjustRequest
-         * @description Move the legs, each value in strike steps (negative moves down/in).
+         * @description Move the legs: shift/width/hedge in strike steps (negative moves
+         *     down/in), lots in units of the position's smallest lot ratio.
          */
         CustomAdjustRequest: {
             /** Underlying */
@@ -922,6 +923,11 @@ export interface components {
              * @default 0
              */
             hedge: number;
+            /**
+             * Lots
+             * @default 0
+             */
+            lots: number;
         };
         /**
          * CustomLegIn
@@ -1067,6 +1073,11 @@ export interface components {
             can_width: boolean;
             /** Can Hedge */
             can_hedge: boolean;
+            /**
+             * Multiplier
+             * @default 1
+             */
+            multiplier: number;
         };
         /** CustomTradeRequest */
         CustomTradeRequest: {

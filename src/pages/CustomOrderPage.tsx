@@ -63,7 +63,9 @@ export default function CustomOrderPage() {
       ? preview.data
       : undefined
   const stale = !!p && !!order && !samePricedLegs(p, order)
-  const step = useUnderlyings().data?.find((u) => u.symbol === sym)?.strike_step
+  const spec = useUnderlyings().data?.find((u) => u.symbol === sym)
+  const step = spec?.strike_step
+  const lotSize = spec?.lot_size
 
   return (
     <div className="space-y-4">
@@ -128,7 +130,7 @@ export default function CustomOrderPage() {
             ) : (
               <>
                 <LegsTable legs={basket.legs} preview={p} step={step} />
-                {order && <Adjusters order={order} preview={stale ? undefined : p} />}
+                {order && <Adjusters order={order} preview={stale ? undefined : p} lotSize={lotSize} />}
               </>
             )}
           </Panel>
@@ -395,34 +397,52 @@ function LegsTable({
 }
 
 // ---- shift / width / hedge -------------------------------------------------------
-type Move = 'shift' | 'width' | 'hedge'
+type Move = 'shift' | 'width' | 'hedge' | 'lots'
 
 /**
- * Move the whole position (shift), the sold strikes apart or together
- * (width), or the bought hedges (hedge), one strike per click. The server
+ * Size the whole position (lots, ratios kept), move it (shift), the sold
+ * strikes apart or together (width), or the bought hedges (hedge), one strike
+ * per click. The server
  * works out the new strikes and checks they are listed; the payoff then
  * re-prices on its own because the legs changed.
  */
-function Adjusters({ order, preview: p }: { order: CustomLegsRequest; preview?: CustomPreview }) {
+function Adjusters({
+  order,
+  preview: p,
+  lotSize,
+}: {
+  order: CustomLegsRequest
+  preview?: CustomPreview
+  lotSize?: number
+}) {
   const adjust = useAdjustCustom()
   const s = p?.structure
   const move = (what: Move, by: number) =>
     adjust.mutate(
-      { ...order, shift: 0, width: 0, hedge: 0, [what]: by },
+      { ...order, shift: 0, width: 0, hedge: 0, lots: 0, [what]: by },
       {
         onSuccess: (r) => setLegs(r.legs),
         onError: (e) => toast.error(e.message),
       },
     )
   const busy = adjust.isPending || !p
-  const item = (what: Move, label: string, value: string, enabled: boolean, hint: string) => (
+  const units = s?.multiplier ?? 1
+  const item = (
+    what: Move,
+    label: string,
+    value: string,
+    enabled: boolean,
+    hint: string,
+    canDown = true,
+    sub?: string,
+  ) => (
     <div className="flex items-center gap-2" title={hint}>
       <span className="text-xs text-muted-foreground">{label}</span>
       <div className="flex items-center rounded-md border bg-panel">
         <Button
           size="icon-xs"
           variant="ghost"
-          disabled={busy || !enabled}
+          disabled={busy || !enabled || !canDown}
           onClick={() => move(what, -1)}
           aria-label={`${label} down`}
         >
@@ -439,10 +459,20 @@ function Adjusters({ order, preview: p }: { order: CustomLegsRequest; preview?: 
           <Plus />
         </Button>
       </div>
+      {sub && <span className="num text-[11px] text-muted-foreground">{sub}</span>}
     </div>
   )
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t px-3 py-2.5">
+      {item(
+        'lots',
+        'Lots',
+        String(units),
+        true,
+        'Lots for the whole position; ratios are kept (a 1x2 becomes 2x4)',
+        units > 1,
+        lotSize ? `${units * lotSize} qty` : undefined,
+      )}
       {item('shift', 'Shift', '-', true, 'Move every leg one strike up or down')}
       {item(
         'width',
