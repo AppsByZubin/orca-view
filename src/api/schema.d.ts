@@ -126,6 +126,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/resync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resync
+         * @description Drop every cached market-side state and fetch it again.
+         *
+         *     For when the app has sat idle: the saved broker token is re-read (the feed
+         *     is rebuilt on it, which also clears its cached expiry list), each enabled
+         *     underlying's spot is fetched fresh, due event sources are pulled and the
+         *     scanner re-ranks. The scan is skipped while the mock stands in for a real
+         *     feed, so made-up prices never become stored signals.
+         */
+        post: operations["resync_api_market_resync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/signals/scan": {
         parameters: {
             query?: never;
@@ -1685,6 +1711,42 @@ export interface operations {
             query: {
                 symbol: string;
                 expiry?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resync_api_market_resync_post: {
+        parameters: {
+            query?: {
+                /** @description also pull event sources that are due */
+                events?: boolean;
+                /** @description also re-rank candidates (real feed only) */
+                scan?: boolean;
             };
             header?: never;
             path?: never;

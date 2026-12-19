@@ -15,6 +15,7 @@ import type {
   ModelFeatures,
   Probability,
   Portfolio,
+  ResyncResult,
   ScanRequest,
   TrackAllResult,
   Trade,
@@ -87,8 +88,24 @@ export const useSpot = (symbol: string) =>
     queryFn: () =>
       call(api.GET('/api/market/chain', { params: { query: { symbol, strikes: 1 } } })),
     refetchInterval: 15_000,
-    select: (c) => ({ spot: c.spot, atmIv: c.atm_iv, ts: c.ts }),
+    select: (c) => ({ spot: c.spot, atmIv: c.atm_iv, ts: c.ts, source: c.source }),
   })
+
+/**
+ * Resync: the server re-reads the broker token, rebuilds the feed, fetches
+ * spots, pulls due event sources and re-ranks the scanner. Then every query
+ * in the app is invalidated - the open page refetches now, the others as soon
+ * as they are opened - so spot, chain, orders, scanner, events and model
+ * pages all show fresh data. Invalidated even if the server step fails.
+ */
+export const useResync = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () =>
+      (await call(api.POST('/api/market/resync'))) as unknown as ResyncResult,
+    onSettled: () => qc.invalidateQueries(),
+  })
+}
 
 export const useMarketContext = (symbol: string) =>
   useQuery({

@@ -34,6 +34,15 @@ export type MarketEvent = Out<S['MarketEventOut']>
 export type EventSource = Out<S['EventSourceOut']>
 export type BrokerId = 'kite' | 'upstox'
 
+/** POST /api/market/resync - typed `dict` server-side, so spelled out here. */
+export type ResyncResult = {
+  ts: string
+  feed: { provider: string; ok: boolean; fallback: boolean; error?: string }
+  spots: { symbol: string; spot: number | null; error: string | null }[]
+  events: { ran: boolean; sources?: number; failed?: string[]; error?: string }
+  scan: { ran: boolean; candidates?: number; error?: string; reason?: string }
+}
+
 // Request bodies keep their optional fields.
 export type ScanRequest = S['ScanRequest']
 export type TradeUpdate = S['TradeUpdateRequest']

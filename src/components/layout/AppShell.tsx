@@ -12,16 +12,25 @@ import {
   Moon,
   Radar,
   ReceiptText,
+  RefreshCw,
   Sun,
   X,
   type LucideIcon,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { NavLink, useLocation } from 'react-router'
-import { useBrokerTokens, useEvents, useHealth, usePortfolio, useSpot } from '@/api/hooks'
+import { Link, NavLink, useLocation } from 'react-router'
+import { toast } from 'sonner'
+import {
+  useBrokerTokens,
+  useEvents,
+  useHealth,
+  usePortfolio,
+  useResync,
+  useSpot,
+} from '@/api/hooks'
 import { Money } from '@/components/common'
 import { AccountMenu, TokenPrompt } from './AccountMenu'
-import { addDays, num, pct, todayIST } from '@/lib/format'
+import { addDays, dateTimeIST, num, pct, todayIST } from '@/lib/format'
 import { usePrefs, type Theme } from '@/lib/prefs'
 import { cn } from '@/lib/utils'
 
@@ -183,16 +192,74 @@ function ThemeSwitch() {
 
 function Ticker({ symbol }: { symbol: string }) {
   const { data } = useSpot(symbol)
+  const simulated = data?.source === 'mock'
+  const title = data
+    ? simulated
+      ? `Simulated price from the mock feed - not the market. As of ${dateTimeIST(data.ts)} IST.`
+      : `${data.source} · as of ${dateTimeIST(data.ts)} IST`
+    : undefined
   return (
-    <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+    <div className="flex items-baseline gap-1.5 whitespace-nowrap" title={title}>
       <span className="text-xs font-semibold text-muted-foreground">{symbol}</span>
-      <span className="num text-sm font-semibold">{data ? num(data.spot) : '—'}</span>
+      <span className={cn('num text-sm font-semibold', simulated && 'text-warn')}>
+        {data ? num(data.spot) : '—'}
+      </span>
+      {simulated && (
+        <span className="rounded bg-warn/15 px-1 text-[9px] font-bold tracking-wide text-warn">
+          SIM
+        </span>
+      )}
       {data?.atmIv != null && (
         <span className="num hidden text-[11px] text-muted-foreground lg:inline">
           IV {pct(data.atmIv)}
         </span>
       )}
     </div>
+  )
+}
+
+/** Re-fetch everything: server-side caches first, then every page's data. */
+function ResyncButton() {
+  const resync = useResync()
+  const run = () =>
+    resync.mutate(undefined, {
+      onSuccess: (r) => {
+        const problems = [
+          ...r.spots.filter((s) => s.error).map((s) => `${s.symbol} spot: ${s.error}`),
+          ...(r.events.error ? [`events: ${r.events.error}`] : []),
+          ...(r.events.failed?.length
+            ? [`event sources failed: ${r.events.failed.join(', ')}`]
+            : []),
+          ...(r.scan.error ? [`scan: ${r.scan.error}`] : []),
+        ]
+        if (r.feed.fallback)
+          toast.warning('Resynced on simulated prices', {
+            description:
+              "No current Upstox token, so the mock feed is standing in. Add today's token on the Tokens page.",
+          })
+        else if (problems.length)
+          toast.warning('Resynced with problems', { description: problems.join('\n') })
+        else
+          toast.success('Resynced', {
+            description: r.spots
+              .map((s) => `${s.symbol} ${num(s.spot)}`)
+              .concat(r.scan.ran ? [`${r.scan.candidates ?? 0} candidate(s)`] : [])
+              .join(' · '),
+          })
+      },
+      onError: (err) => toast.error(`Resync failed: ${err.message}`),
+    })
+  return (
+    <button
+      type="button"
+      onClick={run}
+      disabled={resync.isPending}
+      title="Resync: re-read broker tokens and re-fetch spot, option chain, orders, scanner, events and model data"
+      className="flex items-center gap-1.5 rounded-md border bg-panel px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-60"
+    >
+      <RefreshCw className={cn('size-3.5', resync.isPending && 'animate-spin')} />
+      <span className="hidden md:inline">{resync.isPending ? 'Resyncing…' : 'Resync'}</span>
+    </button>
   )
 }
 
@@ -216,6 +283,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
       <h1 className="truncate text-sm font-semibold">{page?.title ?? 'ORCA'}</h1>
       <div className="ml-auto flex items-center gap-4">
         <ThemeSwitch />
+        <ResyncButton />
         <div className="flex items-center gap-2 text-xs">
           <span className="hidden text-muted-foreground sm:inline">Market</span>
           <span
@@ -253,36 +321,72 @@ function StatusStrip() {
     )
   if (!data) return <div className="h-8 border-b" />
   const feed = String(data.feed.provider ?? '?')
+  const fallback = Boolean(data.feed.fallback)
+  // e.g. the daily Upstox token expired while the app sat unopened.
+  const feedError = data.feed.ok === false ? String(data.feed.error ?? 'feed unavailable') : null
   const gateway = String(data.gateway.gateway ?? '?')
   const live = Boolean(data.gateway.live)
   const chip = 'rounded border bg-panel px-1.5 py-0.5 font-medium text-foreground'
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-1.5 text-xs text-muted-foreground">
-      <span>
-        Feed: <span className={chip}>{feed}</span>
-      </span>
-      <span>
-        Orders:{' '}
-        <span className={cn(chip, live && 'border-warn/50 text-warn')}>
-          {gateway}
-          {live ? ' · LIVE' : ''}
+    <>
+      {fallback && (
+        <div className="border-b bg-warn/10 px-4 py-1.5 text-xs text-warn">
+          No current Upstox token, so prices are <b>simulated</b> (mock feed) and are not being
+          recorded.{' '}
+          <Link to="/tokens" className="font-semibold underline underline-offset-2">
+            Add today&apos;s token
+          </Link>
+          , then press Resync.
+        </div>
+      )}
+      {!fallback && feedError && (
+        <div className="border-b bg-loss/10 px-4 py-1.5 text-xs text-loss">
+          Market feed ({feed}) is failing: {feedError}.{' '}
+          <Link to="/tokens" className="font-semibold underline underline-offset-2">
+            Update the token
+          </Link>
+          , then press Resync.
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-1.5 text-xs text-muted-foreground">
+        <span>
+          Feed:{' '}
+          <span
+            className={cn(
+              chip,
+              (fallback || feed === 'mock') && 'border-warn/50 text-warn',
+              feedError && 'border-loss/50 text-loss',
+            )}
+          >
+            {feed}
+            {fallback ? ' (fallback)' : ''}
+          </span>
         </span>
-      </span>
-      <span>
-        Trading:{' '}
-        <span className={cn(chip, data.trading_enabled ? 'text-profit' : 'text-muted-foreground')}>
-          {data.trading_enabled ? 'enabled' : 'off'}
+        <span>
+          Orders:{' '}
+          <span className={cn(chip, live && 'border-warn/50 text-warn')}>
+            {gateway}
+            {live ? ' · LIVE' : ''}
+          </span>
         </span>
-      </span>
-      <span>
-        Model:{' '}
-        <span className={cn(chip, data.model.synthetic && 'text-warn')}>
-          {data.model.name}
-          {data.model.synthetic ? ' (synthetic)' : ''}
+        <span>
+          Trading:{' '}
+          <span
+            className={cn(chip, data.trading_enabled ? 'text-profit' : 'text-muted-foreground')}
+          >
+            {data.trading_enabled ? 'enabled' : 'off'}
+          </span>
         </span>
-      </span>
-      <span className="ml-auto">env: {data.env}</span>
-    </div>
+        <span>
+          Model:{' '}
+          <span className={cn(chip, data.model.synthetic && 'text-warn')}>
+            {data.model.name}
+            {data.model.synthetic ? ' (synthetic)' : ''}
+          </span>
+        </span>
+        <span className="ml-auto">env: {data.env}</span>
+      </div>
+    </>
   )
 }
 
